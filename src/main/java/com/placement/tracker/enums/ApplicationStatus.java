@@ -1,0 +1,19 @@
+package com.placement.tracker.enums;
+
+public enum ApplicationStatus {
+    APPLIED,
+    UNDER_REVIEW,
+    SHORTLISTED,
+    APTITUDE_TEST,
+    INTERVIEW_SCHEDULED,
+    TECHNICAL_ROUND_1,
+    TECHNICAL_ROUND_2,
+    HR_ROUND,
+    SELECTED,
+    OFFER_RECEIVED,
+    OFFER_ACCEPTED,
+    OFFER_REJECTED,
+    OFFER_DECLINED,
+    REJECTED,
+    WITHDRAWN
+}
