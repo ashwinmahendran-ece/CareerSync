@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 
 @Component
@@ -39,6 +40,7 @@ public class JwtUtils {
 
     public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .claims(extraClaims)
                 .subject(userDetails.getUsername())
                 .issuedAt(new Date())
@@ -52,6 +54,7 @@ public class JwtUtils {
         claims.put("role", role);
         claims.put("userId", userId);
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .claims(claims)
                 .subject(email)
                 .issuedAt(new Date())
@@ -62,6 +65,15 @@ public class JwtUtils {
 
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
+    }
+
+    public String extractJti(String token) {
+        return extractClaim(token, Claims::getId);
+    }
+
+    public long getRemainingValidityMillis(String token) {
+        Date exp = extractExpiration(token);
+        return Math.max(0L, exp.getTime() - System.currentTimeMillis());
     }
 
     public Long extractUserId(String token) {

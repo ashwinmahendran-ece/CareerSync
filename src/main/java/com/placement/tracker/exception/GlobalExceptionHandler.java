@@ -1,6 +1,7 @@
 package com.placement.tracker.exception;
 
 import com.placement.tracker.dto.response.ApiResponse;
+import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -60,6 +61,14 @@ public class GlobalExceptionHandler {
             String field = (e instanceof FieldError fe) ? fe.getField() : e.getObjectName();
             fieldErrors.put(field, e.getDefaultMessage());
         });
+        return buildError(HttpStatus.BAD_REQUEST, "Validation failed", Map.of("fieldErrors", fieldErrors));
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleConstraintViolation(ConstraintViolationException ex) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        ex.getConstraintViolations().forEach(v ->
+                fieldErrors.put(v.getPropertyPath().toString(), v.getMessage()));
         return buildError(HttpStatus.BAD_REQUEST, "Validation failed", Map.of("fieldErrors", fieldErrors));
     }
 

@@ -44,6 +44,7 @@ class AuthIntegrationTest extends BaseIntegrationTest {
                 .andReturn();
 
         JsonNode regJson = objectMapper.readTree(regRes.getResponse().getContentAsString());
+        String accessToken1 = regJson.path("data").path("accessToken").asText();
         String refreshToken1 = regJson.path("data").path("refreshToken").asText();
 
         // Login with valid credentials + localhost Origin header (CORS)
@@ -79,12 +80,33 @@ class AuthIntegrationTest extends BaseIntegrationTest {
                         .content("{\"refreshToken\":\"" + refreshToken1 + "\"}"))
                 .andExpect(status().isBadRequest());
 
-        // Logout with refreshToken2
+        // Logout with refreshToken2 and accessToken1 -> revokes refresh token and blocklists access token
         mockMvc.perform(post("/auth/logout")
+                        .header("Authorization", "Bearer " + accessToken1)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"" + refreshToken2 + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
+
+        // Blocklisted access token must be rejected with 401
+        mockMvc.perform(get("/student/profile")
+                        .header("Authorization", "Bearer " + accessToken1))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void xssScriptTagsAreSanitizedFromInputs() throws Exception {
+        String token = registerStudentAndGetToken(
+                "<script>alert(1)</script>Clean Student",
+                "xss.student@example.com",
+                "XSS001",
+                "CSE",
+                8.1);
+
+        mockMvc.perform(get("/student/profile")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Clean Student"));
     }
 
     @Test

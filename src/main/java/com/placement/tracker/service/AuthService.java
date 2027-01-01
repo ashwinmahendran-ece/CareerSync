@@ -9,7 +9,7 @@ public interface AuthService {
     AuthResponse registerStudent(RegisterStudentRequest request);
     AuthResponse registerAdmin(RegisterAdminRequest request);
     AuthResponse refreshToken(RefreshTokenRequest request);
-    MessageResponse logout(String token);
+    MessageResponse logout(String refreshToken, String accessToken);
     MessageResponse forgotPassword(ForgotPasswordRequest request);
     MessageResponse resetPassword(ResetPasswordRequest request);
     MessageResponse verifyEmail(String token);

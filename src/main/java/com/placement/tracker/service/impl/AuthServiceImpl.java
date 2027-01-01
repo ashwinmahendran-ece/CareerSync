@@ -11,6 +11,7 @@ import com.placement.tracker.exception.ResourceNotFoundException;
 import com.placement.tracker.repository.*;
 import com.placement.tracker.security.CustomUserDetails;
 import com.placement.tracker.security.JwtUtils;
+import com.placement.tracker.security.TokenBlocklistService;
 import com.placement.tracker.service.AuthService;
 import com.placement.tracker.service.EmailService;
 import com.placement.tracker.util.TokenHashUtils;
@@ -44,6 +45,7 @@ public class AuthServiceImpl implements AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtils jwtUtils;
+    private final TokenBlocklistService tokenBlocklistService;
     private final AuthenticationManager authenticationManager;
     private final EmailService emailService;
 
@@ -196,9 +198,17 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public MessageResponse logout(String token) {
-        if (token != null && !token.isBlank()) {
-            String tokenHash = TokenHashUtils.sha256(token);
+    public MessageResponse logout(String refreshToken, String accessToken) {
+        if (accessToken != null && !accessToken.isBlank()) {
+            try {
+                long remainingMs = jwtUtils.getRemainingValidityMillis(accessToken);
+                tokenBlocklistService.blockToken(accessToken, remainingMs);
+            } catch (Exception ignored) {
+                // ignore malformed or already-expired access tokens on logout
+            }
+        }
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            String tokenHash = TokenHashUtils.sha256(refreshToken);
             refreshTokenRepository.findByToken(tokenHash).ifPresent(rt -> {
                 rt.setIsRevoked(true);
                 refreshTokenRepository.save(rt);
