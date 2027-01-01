@@ -9,6 +9,32 @@ describe('Dual Login Placement Tracker Frontend', () => {
     localStorage.clear();
   });
 
+  it('renders the public landing page at root', () => {
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+
+    expect(screen.getByText(/Campus placement management/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Student Registration/i })).toBeInTheDocument();
+  });
+
+  it('renders custom 404 page for unknown routes', () => {
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/does-not-exist']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+
+    expect(screen.getByText('Page Not Found')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Back to Home/i })).toBeInTheDocument();
+  });
+
   it('redirects unauthenticated users to dual login page', () => {
     render(
       <AuthProvider>
@@ -54,6 +80,6 @@ describe('Dual Login Placement Tracker Frontend', () => {
       </AuthProvider>
     );
 
-    expect(screen.getByText('Student Placement Portal')).toBeInTheDocument();
+    expect(screen.getByText('Student')).toBeInTheDocument();
   });
 });

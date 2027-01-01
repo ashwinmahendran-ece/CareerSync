@@ -1,7 +1,9 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Layout } from './components/Layout';
+import { LandingPage } from './pages/LandingPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
@@ -19,16 +21,10 @@ import { AdminCompaniesPage } from './pages/AdminCompaniesPage';
 import { AdminDrivesPage } from './pages/AdminDrivesPage';
 import { AdminOffersAndSettingsPage } from './pages/AdminOffersAndSettingsPage';
 
-function HomeRedirect() {
-  const { isAuthenticated, isAdmin } = useAuth();
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
-  return <Navigate to={isAdmin ? '/admin/dashboard' : '/student/dashboard'} replace />;
-}
-
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<HomeRedirect />} />
+      <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -47,7 +43,7 @@ export function AppRoutes() {
                 <Route path="offers" element={<StudentOffersPage />} />
                 <Route path="profile" element={<StudentProfilePage />} />
                 <Route path="notifications" element={<StudentNotificationsPage />} />
-                <Route path="*" element={<Navigate to="/student/dashboard" replace />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Layout>
           </ProtectedRoute>
@@ -65,14 +61,14 @@ export function AppRoutes() {
                 <Route path="companies" element={<AdminCompaniesPage />} />
                 <Route path="drives" element={<AdminDrivesPage />} />
                 <Route path="offers-settings" element={<AdminOffersAndSettingsPage />} />
-                <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Layout>
           </ProtectedRoute>
         }
       />
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }
