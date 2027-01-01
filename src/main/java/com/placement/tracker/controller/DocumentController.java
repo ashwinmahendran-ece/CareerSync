@@ -3,6 +3,8 @@ package com.placement.tracker.controller;
 import com.placement.tracker.dto.response.StudentDocumentResponse;
 import com.placement.tracker.service.StudentDocumentService;
 import com.placement.tracker.util.SecurityUtils;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/documents")
+@Tag(name = "Documents", description = "Authenticated download of student resumes and verification documents")
 public class DocumentController {
 
     private final StudentDocumentService documentService;
@@ -22,6 +25,7 @@ public class DocumentController {
     }
 
     @GetMapping("/{id}/download")
+    @Operation(summary = "Download a student document (owner or admin only)")
     public ResponseEntity<Resource> downloadDocument(@PathVariable Long id) {
         Long userId = SecurityUtils.getCurrentUserId();
         boolean isAdmin = isAdmin();

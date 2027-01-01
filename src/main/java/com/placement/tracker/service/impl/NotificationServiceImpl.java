@@ -1,5 +1,7 @@
 package com.placement.tracker.service.impl;
 
+import com.placement.tracker.config.RabbitMQConfig;
+import com.placement.tracker.dto.messaging.NotificationMessage;
 import com.placement.tracker.dto.response.NotificationResponse;
 import com.placement.tracker.dto.response.PagedResponse;
 import com.placement.tracker.entity.Notification;
@@ -9,20 +11,37 @@ import com.placement.tracker.repository.NotificationRepository;
 import com.placement.tracker.repository.StudentRepository;
 import com.placement.tracker.repository.UserRepository;
 import com.placement.tracker.service.NotificationService;
-import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class NotificationServiceImpl implements NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
     private final StudentRepository studentRepository;
+    private final RabbitTemplate rabbitTemplate;
+
+    @Value("${app.rabbitmq.enabled:false}")
+    private boolean rabbitMqEnabled;
+
+    public NotificationServiceImpl(NotificationRepository notificationRepository,
+                                   UserRepository userRepository,
+                                   StudentRepository studentRepository,
+                                   @Autowired(required = false) RabbitTemplate rabbitTemplate) {
+        this.notificationRepository = notificationRepository;
+        this.userRepository = userRepository;
+        this.studentRepository = studentRepository;
+        this.rabbitTemplate = rabbitTemplate;
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -47,7 +66,6 @@ public class NotificationServiceImpl implements NotificationService {
     public void markOneRead(Long notificationId, Long userId) {
         Notification n = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Notification", notificationId));
-        // Defensive: a user should only be able to mark their own notifications read.
         if (!n.getUser().getId().equals(userId)) {
             throw new ResourceNotFoundException("Notification", notificationId);
         }
@@ -57,6 +75,24 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public void sendNotification(Long userId, String title, String message, String type, Long referenceId) {
+        if (rabbitMqEnabled && rabbitTemplate != null) {
+            try {
+                rabbitTemplate.convertAndSend(
+                        RabbitMQConfig.EXCHANGE_NAME,
+                        RabbitMQConfig.NOTIFICATION_ROUTING_KEY,
+                        NotificationMessage.builder()
+                                .userId(userId)
+                                .title(title)
+                                .message(message)
+                                .notificationType(type)
+                                .referenceId(referenceId)
+                                .build());
+                return;
+            } catch (Exception ex) {
+                log.warn("RabbitMQ notification publish failed, falling back to direct save: {}", ex.getMessage());
+            }
+        }
+
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId));
 
@@ -72,10 +108,6 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public void broadcastToDepartment(String department, String title, String message, String type) {
-        // Fan-out: one row per recipient. Simple and queryable; acceptable at
-        // campus-placement scale (hundreds, not millions, of students per department).
-        // A null/blank/"ALL" department means "broadcast to every student" (used for
-        // global announcements and drives open to all departments).
         var students = (department == null || department.isBlank() || department.equalsIgnoreCase("ALL"))
                 ? studentRepository.findAll()
                 : studentRepository.findByDepartment(department, org.springframework.data.domain.Pageable.unpaged()).getContent();

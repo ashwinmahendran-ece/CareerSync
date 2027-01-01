@@ -9,12 +9,17 @@ import com.placement.tracker.enums.VerificationStatus;
 import com.placement.tracker.request.*;
 import com.placement.tracker.service.*;
 import com.placement.tracker.util.SecurityUtils;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.cache.CacheManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -22,7 +27,9 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/admin")
+@Validated
 @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+@Tag(name = "Admin Portal", description = "Admin/TPO management of students, companies, drives, applications, interviews, offers, reports, and cache")
 public class AdminController {
 
     private final AdminService adminService;
@@ -62,11 +69,13 @@ public class AdminController {
     }
 
     @GetMapping("/dashboard")
+    @Operation(summary = "Get placement analytics dashboard statistics")
     public ResponseEntity<ApiResponse<AdminDashboardResponse>> getDashboard() {
         return ResponseEntity.ok(ApiResponse.ok(adminService.getDashboardStats()));
     }
 
     @GetMapping("/students")
+    @Operation(summary = "List, search, filter, and sort students")
     public ResponseEntity<ApiResponse<PagedResponse<StudentProfileResponse>>> getAllStudents(
             @RequestParam(required = false) String department,
             @RequestParam(required = false) String batch,
@@ -74,8 +83,8 @@ public class AdminController {
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         PagedResponse<StudentProfileResponse> paged = adminService.getAllStudents(
                 department, batch, isPlaced, search, sortBy, sortDir, page, size);
         return ResponseEntity.ok(ApiResponse.paged("Students retrieved", paged));
@@ -115,13 +124,14 @@ public class AdminController {
     }
 
     @GetMapping("/drives")
+    @Operation(summary = "List, search, and filter placement drives")
     public ResponseEntity<ApiResponse<PagedResponse<DriveResponse>>> getAllDrives(
             @RequestParam(required = false) DriveStatus status,
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         PagedResponse<DriveResponse> paged = driveService.getAllDrives(page, size, status, search, sortBy, sortDir);
         return ResponseEntity.ok(ApiResponse.paged("Drives retrieved", paged));
     }
@@ -340,6 +350,7 @@ public class AdminController {
     // ── Cache Management ───────────────────────────────────────────────
 
     @GetMapping("/cache/stats")
+    @Operation(summary = "Inspect cache statistics")
     public ResponseEntity<ApiResponse<Map<String, Map<String, Object>>>> getCacheStats() {
         if (cacheManager instanceof BoundedLruCacheManager lru) {
             return ResponseEntity.ok(ApiResponse.ok(lru.getCacheStats()));
@@ -348,6 +359,7 @@ public class AdminController {
     }
 
     @DeleteMapping("/cache")
+    @Operation(summary = "Evict all cached entries")
     public ResponseEntity<ApiResponse<MessageResponse>> clearCaches() {
         if (cacheManager instanceof BoundedLruCacheManager lru) {
             lru.evictAllCaches();
